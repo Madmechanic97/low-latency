@@ -50,15 +50,9 @@ public class Runner {
         System.out.println("Execution time: " + elapsed + " ms");
     }
 
-    private static String loadUsingFileInputStream() {
+    private static byte[] loadUsingFileInputStream() {
         try (FileInputStream fis = new FileInputStream(FILE)) {
-
-            byte[] allBytes = fis.readAllBytes();
-
-            String data = new String(allBytes);
-
-            return data;
-
+            return fis.readAllBytes();
         } catch (IOException e) {
             System.out.print("Failed to load file");
         }
@@ -89,7 +83,7 @@ public class Runner {
      *
      */
 
-    private static String memoryMapping() {
+    private static byte[] memoryMapping() {
 
         try (RandomAccessFile raf = new RandomAccessFile(FILE, "r")) {
 
@@ -100,7 +94,7 @@ public class Runner {
 
             buffer.get(data);
 
-            return new String(data, StandardCharsets.UTF_8);
+            return data;
 
         } catch (IOException e) {
             System.out.print("Failed to load file");
@@ -108,16 +102,14 @@ public class Runner {
         return null;
     }
 
-    private static String memoryMappingWithArena() {
+    private static byte[] memoryMappingWithArena() {
 
         try (FileChannel channel = FileChannel.open(Path.of(FILE), StandardOpenOption.READ);
              Arena arena = Arena.ofConfined()) {
 
             MemorySegment segment = channel.map(FileChannel.MapMode.READ_ONLY, 0, channel.size(), arena);
 
-            byte[] data = segment.toArray(ValueLayout.JAVA_BYTE);
-
-            return new String(data, StandardCharsets.UTF_8);
+            return segment.toArray(ValueLayout.JAVA_BYTE);
 
         } catch (IOException e) {
             System.out.print("Failed to load file");
@@ -127,3 +119,48 @@ public class Runner {
 }
 
 
+//kernel or system calls are to access hardware other than ram. cpu can directly access ram
+
+//  fis.read(buf)
+//     └─► system call: read(fd, buf, n)
+//kernel: copy n bytes  page cache ──► your buf
+//     ◄── return
+//now reading buf[i] = normal RAM access, no system call
+
+//
+//                            │            Data reaches your program by            │     System calls for a 1 GB file     │               Copies                │
+//        ├────────────────────────────┼────────────────────────────────────────────────────┼──────────────────────────────────────┼─────────────────────────────────────┤
+//        │ fis.read() byte by byte    │ asking every time                                  │ ~1 billion                           │ page cache → your byte              │
+//        ├────────────────────────────┼────────────────────────────────────────────────────┼──────────────────────────────────────┼─────────────────────────────────────┤
+//        │ BufferedInputStream (8 KB) │ asking per refill                                  │ ~131,000                             │ page cache → buffer                 │
+//        ├────────────────────────────┼────────────────────────────────────────────────────┼──────────────────────────────────────┼─────────────────────────────────────┤
+//        │ readAllBytes()             │ asking once, huge                                  │ ~2                                   │ page cache → native buffer → byte[] │
+//        ├────────────────────────────┼────────────────────────────────────────────────────┼──────────────────────────────────────┼─────────────────────────────────────┤
+//        │ mmap                       │ kernel maps the page cache into your address space │ 1 (mmap) + page faults once per page │ none until you copy it yourself
+
+
+
+//⏺ mmap needs system calls only when the mapping is set up, changed or torn down. Reading the data never needs one.
+//
+//Then  │ System call │                     Java code                     │
+//  ├───────┼─────────────┼───────────────────────────────────────────────────┤
+//  │ Start │ open        │ new RandomAccessFile(...) / FileChannel.open(...) │
+//  ├───────┼─────────────┼───────────────────────────────────────────────────┤
+//  │ Start │ fstat64     │ channel.size(): how big is the file?              │
+//  ├───────┼─────────────┼───────────────────────────────────────────────────┤
+//  │ Start │ mmap        │ channel.map(...): hand out the "key" to the pages │
+//  ├───────┼─────────────┼───────────────────────────────────────────────────┤
+//  │ End   │ close       │ end of try: closes the file descriptor            │
+//  ├───────┼─────────────┼───────────────────────────────────────────────────┤
+//  │ End   │ munmap      │ removes the mapping (see below)
+
+//
+//Not system calls, but they still enter the kernel
+//
+//  ┌────────────┬───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+//          │   Event    │                                                           When                                                            │
+//        ├────────────┼───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┤
+//        │ Page fault │ The first touch of each 16 KB page. The kernel fills in the page table entry, reading from disk if the page isn't cached. │
+//        └────────────┴───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+//
+//That's the 66,560 PAGE_IN_FILE events in your cold-cache trace. After the first touch, that page is pure hardware access.
