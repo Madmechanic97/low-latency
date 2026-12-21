@@ -1,0 +1,24 @@
+14:39:57.839904  open              F=6        (R______________)  sample.txt                                                                                                                                                   0.000024   java.30237
+14:39:57.839905  fstat64           F=6                                                                                                                                                                                        0.000002   java.30237
+14:39:57.839966  fstat64           F=6                                                                                                                                                                                        0.000001   java.30237
+14:39:57.839974  fstat64           F=6                                                                                                                                                                                        0.000001   java.30237
+14:39:57.839986  mmap              F=0    A=0x4100000000000001O=0x00000000        B=0x4000100000000    <>                                                                                                                     0.000011   java.30237
+14:39:58.171823  close             F=6                                                                                                                                                                                        0.000011   java.30237
+14:39:58.172334  write             F=1    B=0x17                                                                                                                                                                              0.000005   java.30237
+14:39:58.172459  pread             F=3    B=0xb05      O=0x0b050059ba41                                                                                                                                                       0.000008   java.30237
+14:39:58.172678  pread             F=3    B=0x415      O=0x04150059c546                                                                                                                                                       0.000002   java.30237
+14:39:58.176202  unlink                                 private/var/folders/1_/45hh1nz93ygcz8h1sk95hkxc0000gn/T//hsperfdata_abdullahtariq/1803                                                                                0.000059   java.30237
+14:39:58.212220  exit                                                                                                                                                                                                         0.000039   java.30234
+
+
+Time          Call                   Code
+------------  ---------------------  ---------------------------------------------------------------
+57.839904     open F=6               new RandomAccessFile(...)
+57.839905     fstat64 x3             directory check, channel.size(), size check in map
+57.839986     mmap (11 us)           channel.map(...): just reserves addresses
+(~332 ms)     no system calls        buffer.get(data) + new String(...): page faults and memory copies
+58.171823     close F=6              end of try
+58.172334     write F=1, 23 bytes    println("Execution time: NNN ms")
+58.172459     pread F=3 x2           the JVM loading two classes from the JDK for shutdown
+58.176202     unlink hsperfdata...   the JVM deleting its monitoring file on exit
+58.212220     exit                   process ends; the kernel removes the mapping, so no munmap
