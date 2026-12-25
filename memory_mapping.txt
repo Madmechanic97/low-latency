@@ -1,0 +1,17 @@
+16:36:38.067942    PgIn[A]         D=0x0238e06b  B=0x4000   /dev/disk3s5  /Users/abdullahtariq/IdeaProjects/low-latency/testfile.bin                                                                                          0.002350 W java.578666
+16:36:38.070087    PgIn[A]         D=0x0238f2a7  B=0x4000   /dev/disk3s5  /Users/abdullahtariq/IdeaProjects/low-latency/testfile.bin                                                                                          0.001830 W java.578666
+16:36:38.070604    PgIn[A]         D=0x023905d3  B=0x4000   /dev/disk3s5  /Users/abdullahtariq/IdeaProjects/low-latency/testfile.bin                                                                                          0.000152 W java.578666
+16:36:38.071714    PgIn[A]         D=0x02393813  B=0x4000   /dev/disk3s5  /Users/abdullahtariq/IdeaProjects/low-latency/testfile.bin                                                                                          0.000161 W java.578666
+16:36:38.072410    PgIn[A]         D=0x0239597b  B=0x4000   /dev/disk3s5  /Users/abdullahtariq/IdeaProjects/low-latency/testfile.bin                                                                                          0.000157 W java.578666
+16:36:38.072777    PgIn[A]         D=0x0239691b  B=0x4000   /dev/disk3s5  /Users/abdullahtariq/IdeaProjects/low-latency/testfile.bin                                                                                          0.000114 W java.578666
+16:36:38.073123    PgIn[A]         D=0x023978bb  B=0x4000   /dev/disk3s5  /Users/abdullahtariq/IdeaProjects/low-latency/testfile.bin                                                                                          0.000094 W java.578666
+16:36:38.073474    PgIn[A]         D=0x0239885b  B=0x4000   /dev/disk3s5  /Users/abdullahtariq/IdeaProjects/low-latency/testfile.bin                                                                                          0.000095 W java.578666
+16:36:38.074102    PgIn[A]         D=0x0239a687  B=0x4000   /dev/disk3s5  /Users/abdullahtariq/IdeaProjects/low-latency/testfile.bin                                                                                          0.000144 W java.578666
+
+
+This capture does show real disk reads of testfile.bin, but very few: 9 page-ins out of a 5 GiB file.                                                 │…ivity.txt         -32
+                                                                                                                                                        │…ivity.txt         -24
+What the file shows                                                                                                                                   │…cache.txt      -83321
+                                                                                                                                                        │…nner.java    +94 -133
+- 9 events, all PgIn[A] on testfile.bin. Each one read B=0x4000 = 16 KB, which is one page on your machine.                                           │…ivity.txt
+- Total: 9 × 16 KB = 144 KB out of 5 GiB, about 0.003% of the file. The other 99.997% was already in memory and caused no disk I/O.
